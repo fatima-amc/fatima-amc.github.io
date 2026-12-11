@@ -1,0 +1,42 @@
+name: Restore internal tool (1시간 안 되돌리기)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tool_id:
+        description: "되돌릴 도구 (checkup=건강검진, dental, soap, inpatient, client)"
+        required: true
+        default: "checkup"
+      wrong_mark:
+        description: "잘못 올라간 파일에 들어 있는 문구 (기본값 그대로 두세요)"
+        required: false
+        default: "우리 아이 양치질 교육자료"
+      dry_run:
+        description: "yes면 백업만 하고 되돌리지 않음"
+        required: true
+        default: "no"
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 의존성 설치
+        run: pip install -r scripts/requirements.txt
+      - name: 덮어쓰기 직전 버전 찾아서 되돌리기
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TOOL_ID: ${{ github.event.inputs.tool_id }}
+          WRONG_MARK: ${{ github.event.inputs.wrong_mark }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: python scripts/restore_tool.py
+      - name: 백업 파일 남기기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup
+          path: backup/
+          if-no-files-found: ignore
