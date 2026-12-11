@@ -493,21 +493,21 @@
 
   /* ============ 건강검진 ============ */
   /* 건강검진 탭만 1000px 컨테이너를 벗어나 화면 전체 폭을 쓴다 */
-  #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden){
+  #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden){
     width: 96vw;
     max-width: 1600px;
     position: relative;
     left: 50%;
     transform: translateX(-50%);
   }
-  #checkup-frame, #dental-frame, #soap-frame, #inpatient-frame{
+  #checkup-frame, #dental-frame, #soap-frame, #inpatient-frame, #client-frame{
     width:100%; min-height:88vh;
     border:1px solid var(--line); border-radius:var(--radius); background:#fff;
   }
 
   @media (max-width: 1040px){
     /* 화면이 컨테이너보다 그리 넓지 않으면 무리하게 늘리지 않는다 */
-    #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden){ width: 100%; left: 0; transform: none; }
+    #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden){ width: 100%; left: 0; transform: none; }
   }
 
   /* ============ 직원 관리 ============ */
@@ -611,6 +611,7 @@
       <button class="tab-btn" data-tab="dental">치과 차트</button>
       <button class="tab-btn" data-tab="soap">진료 차트</button>
       <button class="tab-btn" data-tab="inpatient">입원 차트</button>
+      <button class="tab-btn" data-tab="client">보호자 자료</button>
       <button class="tab-btn hidden" data-tab="admin" id="admin-tab-btn">직원 관리</button>
     </nav>
 
@@ -713,6 +714,14 @@
         sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-downloads"></iframe>
     </section>
 
+    <section id="panel-client" class="hidden">
+      <h2 class="section-title">보호자 자료</h2>
+      <p class="section-desc">보호자 교육자료와 동의서입니다. 화면으로 보여 드리고, 필요하면 '이 문서 인쇄'로 A4 출력하세요. 동의서에 적은 내용은 서버에 저장되지 않습니다.</p>
+      <div id="client-status" class="empty">불러오는 중…</div>
+      <iframe id="client-frame" class="hidden"
+        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
+    </section>
+
     <section id="panel-admin" class="hidden">
       <h2 class="section-title">직원 관리</h2>
       <p class="section-desc">여기서 추가한 이메일로 구글 로그인한 직원만 이 사이트에 접속할 수 있습니다.</p>
@@ -731,6 +740,7 @@
             <option value="dental">치과 차트</option>
             <option value="soap">진료 차트</option>
             <option value="inpatient">입원 차트</option>
+            <option value="client">보호자 자료</option>
           </select>
           <input type="file" id="tool-upload-file" accept=".html,text/html" required>
           <button type="submit">올리기</button>
@@ -842,7 +852,7 @@
     if (isAdmin && !unsubscribeStaffList) unsubscribeStaffList = subscribeToStaffList();
   });
 
-  const PANELS = ['papers','study','cri','protocols','checkup','dental','soap','inpatient','admin'];
+  const PANELS = ['papers','study','cri','protocols','checkup','dental','soap','inpatient','client','admin'];
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -1215,7 +1225,7 @@
      건강검진 도구 (Firestore에 저장된 HTML을 iframe으로 렌더링)
   ============================================================ */
   // 탭 이름 → Firestore tools/{문서} (건강검진, 치과 차트)
-  var TOOL_TABS = { checkup: '건강검진 도구', dental: '치과 차트', soap: '진료 차트', inpatient: '입원 차트' };
+  var TOOL_TABS = { checkup: '건강검진 도구', dental: '치과 차트', soap: '진료 차트', inpatient: '입원 차트', client: '보호자 자료' };
   var toolLoaded = {};
 
   function resetTool(id){
