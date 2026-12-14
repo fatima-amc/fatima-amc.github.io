@@ -195,14 +195,14 @@
   .proto-meta{ font-size:12px; color:var(--faint); }
 
   /* ---------- 내부 도구 (화면 전체 폭) ---------- */
-  #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden){
+  #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden), #panel-brushing:not(.hidden){
     width:96vw; max-width:1600px; position:relative; left:50%; transform:translateX(-50%);
   }
-  #panel-checkup > .section-title, #panel-dental > .section-title, #panel-soap > .section-title, #panel-inpatient > .section-title, #panel-client > .section-title,
-  #panel-checkup > .section-desc, #panel-dental > .section-desc, #panel-soap > .section-desc, #panel-inpatient > .section-desc, #panel-client > .section-desc{ max-width:980px; margin-left:auto; margin-right:auto; }
-  #checkup-frame, #dental-frame, #soap-frame, #inpatient-frame, #client-frame{ width:100%; min-height:88vh; border:1px solid var(--hair); border-radius:var(--radius); background:#fff; display:block; }
+  #panel-checkup > .section-title, #panel-dental > .section-title, #panel-soap > .section-title, #panel-inpatient > .section-title, #panel-client > .section-title, #panel-brushing > .section-title,
+  #panel-checkup > .section-desc, #panel-dental > .section-desc, #panel-soap > .section-desc, #panel-inpatient > .section-desc, #panel-client > .section-desc, #panel-brushing > .section-desc{ max-width:980px; margin-left:auto; margin-right:auto; }
+  #checkup-frame, #dental-frame, #soap-frame, #inpatient-frame, #client-frame, #brushing-frame{ width:100%; min-height:88vh; border:1px solid var(--hair); border-radius:var(--radius); background:#fff; display:block; }
   @media (max-width:1040px){
-    #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden){ width:100%; left:0; transform:none; }
+    #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden), #panel-brushing:not(.hidden){ width:100%; left:0; transform:none; }
   }
 
   /* ---------- 질환 가이드 ---------- */
@@ -219,16 +219,13 @@
   .gt-name{ font-size:22px; font-weight:700; letter-spacing:-.035em; line-height:1.25; color:var(--ink); }
   .gt-sub{ font-size:13.5px; color:var(--muted); line-height:1.5; }
   .gt-go{ margin-top:auto; padding-top:10px; font-size:14px; color:var(--accent); }
-  .guide-viewer{ background:var(--tile); border-radius:22px; overflow:hidden; }
-  .gv-bar{ display:flex; align-items:center; gap:14px; padding:10px 16px; background:rgba(255,255,255,.7); border-bottom:1px solid var(--hair); flex-wrap:wrap; }
-  .gv-title{ flex:1; font-weight:600; font-size:15px; text-align:center; min-width:120px; }
-  .gv-zoom{ display:flex; align-items:center; gap:2px; background:var(--hair); border-radius:980px; padding:2px; }
-  .gv-zoom button{ border:0; background:none; width:30px; height:28px; border-radius:980px; font-size:17px; color:var(--ink); }
-  .gv-zoom button:hover{ background:#fff; }
-  .gv-zoom span{ min-width:46px; text-align:center; font-size:12.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
-  #guide-frame{ display:block; width:100%; height:calc(100vh - 190px); min-height:520px; border:0; background:#fff; }
-  .guide-viewer:fullscreen{ border-radius:0; display:flex; flex-direction:column; background:#fff; }
-  .guide-viewer:fullscreen #guide-frame{ flex:1; height:auto; }
+  /* 가이드를 열면 창 전체를 덮는 발표 화면 */
+  .guide-viewer{ position:fixed; inset:0; z-index:200; background:#fff; display:flex; flex-direction:column; }
+  .gv-bar{ height:46px; flex:none; display:flex; align-items:center; gap:14px; padding:0 18px; border-bottom:1px solid var(--hair); background:#fff; }
+  .gv-title{ flex:1; font-weight:600; font-size:14px; text-align:center; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gv-bar .btn{ padding:6px 14px; font-size:13px; }
+  #guide-frame{ flex:1; display:block; width:100%; height:auto; border:0; background:#fff; }
+  body.guide-open{ overflow:hidden; }
 
   /* ---------- 관리 ---------- */
   .admin-block{ background:var(--tile); border-radius:var(--radius); padding:24px; margin-bottom:18px; }
@@ -410,7 +407,7 @@
     <section id="panel-guides" class="hidden">
       <div id="guide-list-view">
         <h2 class="section-title">질환 가이드</h2>
-        <p class="section-desc">진료실 화면에 띄워 보호자에게 설명하는 자료입니다. 가이드를 누르면 열리고, '전체 화면'으로 크게 볼 수 있습니다.</p>
+        <p class="section-desc">진료실 화면에 띄워 보호자에게 설명하는 자료입니다. 누르면 전체 화면으로 열리고, ← → 키나 오른쪽 아래 화살표로 넘깁니다. 다 보면 위의 '‹ 목록'을 누르세요.</p>
         <div class="guide-filter">
           <div class="subnav" id="guide-species" role="tablist">
             <button class="seg-btn active" data-sp="all">전체</button>
@@ -424,19 +421,24 @@
         <div class="gv-bar">
           <button class="btn-quiet" id="gv-back">‹ 목록</button>
           <div class="gv-title" id="gv-title"></div>
-          <div class="gv-zoom" aria-label="글자 크기">
-            <button id="gv-zoom-out" aria-label="작게">−</button><span id="gv-zoom-val">100%</span><button id="gv-zoom-in" aria-label="크게">+</button>
-          </div>
           <button class="btn" id="gv-full">전체 화면</button>
         </div>
-        <iframe id="guide-frame" title="질환 가이드"
+        <iframe id="guide-frame" title="질환 가이드" allow="fullscreen"
           sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
       </div>
     </section>
 
+    <section id="panel-brushing" class="hidden">
+      <h2 class="section-title">양치 교육</h2>
+      <p class="section-desc">보호자에게 화면으로 설명한 뒤 안쪽의 '인쇄' 버튼으로 A4 2쪽을 출력해 드리세요.</p>
+      <div id="brushing-status" class="empty">불러오는 중…</div>
+      <iframe id="brushing-frame" class="hidden"
+        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
+    </section>
+
     <section id="panel-client" class="hidden">
-      <h2 class="section-title">양치 · 동의서</h2>
-      <p class="section-desc">양치질 교육자료와 수술·입원 동의서입니다. 안쪽의 '인쇄' 버튼으로 A4 출력하세요. 적은 내용은 서버에 저장되지 않습니다.</p>
+      <h2 class="section-title">동의서</h2>
+      <p class="section-desc">수술·입원 동의서입니다. 안쪽의 '인쇄' 버튼으로 A4 출력하세요. 적은 내용은 서버에 저장되지 않습니다.</p>
       <div id="client-status" class="empty">불러오는 중…</div>
       <iframe id="client-frame" class="hidden"
         sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
@@ -469,7 +471,7 @@
 
       <div class="admin-block">
         <h3>내부 도구 올리기</h3>
-        <p>건강검진 결과지, 차트, 양치·동의서 HTML을 새 버전으로 바꿀 때 씁니다. 파일은 GitHub이 아니라 병원 서버에만 저장되어 로그인한 직원만 볼 수 있습니다. <b>종류를 꼭 확인하고 올리세요.</b></p>
+        <p>건강검진 결과지, 차트, 양치 교육, 동의서 HTML을 새 버전으로 바꿀 때 씁니다. 파일은 GitHub이 아니라 병원 서버에만 저장되어 로그인한 직원만 볼 수 있습니다. <b>종류를 꼭 확인하고 올리세요.</b></p>
         <form class="tool-upload-row" id="tool-upload-form">
           <select id="tool-upload-id" aria-label="도구 종류">
             <option value="">종류 고르기</option>
@@ -477,7 +479,8 @@
             <option value="dental">치과 차트</option>
             <option value="soap">진료 차트</option>
             <option value="inpatient">입원 차트</option>
-            <option value="client">양치 · 동의서</option>
+            <option value="brushing">양치 교육</option>
+            <option value="client">동의서</option>
           </select>
           <input type="file" id="tool-upload-file" accept=".html,text/html" required>
           <button type="submit">올리기</button>
@@ -600,7 +603,7 @@
   const SECTIONS = {
     papers: [['papers','최신 논문'], ['study','스터디']],
     clinic: [['cri','CRI 계산기'], ['protocols','응급 프로토콜','emerg'], ['soap','진료 차트'], ['inpatient','입원 차트'], ['dental','치과 차트'], ['checkup','건강검진']],
-    owner:  [['guides','질환 가이드'], ['client','양치 · 동의서']],
+    owner:  [['guides','질환 가이드'], ['brushing','양치 교육'], ['client','동의서']],
     admin:  [['admin','관리']]
   };
   const PANELS = Object.values(SECTIONS).flat().map(x => x[0]);
@@ -1003,7 +1006,7 @@
      건강검진 도구 (Firestore에 저장된 HTML을 iframe으로 렌더링)
   ============================================================ */
   // 탭 이름 → Firestore tools/{문서} (건강검진, 치과 차트)
-  var TOOL_TABS = { checkup: '건강검진 도구', dental: '치과 차트', soap: '진료 차트', inpatient: '입원 차트', client: '양치 · 동의서' };
+  var TOOL_TABS = { checkup: '건강검진 도구', dental: '치과 차트', soap: '진료 차트', inpatient: '입원 차트', brushing: '양치 교육', client: '동의서' };
   var toolLoaded = {};
 
   function resetTool(id){
@@ -1102,9 +1105,7 @@
      질환 가이드 (보호자 설명용). Firestore guides/{id} 에 HTML 통째로 저장.
      관리 화면에서 여러 파일을 한 번에 올리면, 파일 안의 제목·분류를 읽어 자동으로 정리한다.
   ============================================================ */
-  const guideState = { list: null, species: 'all', openId: null, zoom: 1 };
-  try { guideState.zoom = parseFloat(localStorage.getItem('guideZoom')) || 1; } catch(e) {}
-  const ZOOMS = [0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+  const guideState = { list: null, species: 'all', openId: null };
 
   function parseGuide(html, filename){
     const d = new DOMParser().parseFromString(html, 'text/html');
@@ -1163,11 +1164,9 @@
   });
 
   const guideFrame = document.getElementById('guide-frame');
-  function applyGuideZoom(){
-    document.getElementById('gv-zoom-val').textContent = Math.round(guideState.zoom * 100) + '%';
-    try { guideFrame.contentDocument.documentElement.style.zoom = guideState.zoom; } catch(e) {}
-  }
-  guideFrame.addEventListener('load', applyGuideZoom);
+  const guideViewer = document.getElementById('guide-viewer');
+  // 가이드가 열리면 방향키가 바로 먹도록 틀 안에 초점을 준다
+  guideFrame.addEventListener('load', () => { try { guideFrame.contentWindow.focus(); } catch(e) {} });
 
   function openGuide(id){
     const g = (guideState.list || []).find(x => x.id === id); if (!g) return;
@@ -1175,32 +1174,29 @@
     document.getElementById('gv-title').textContent = g.name;
     // 출처 링크는 새 창으로 열리게
     guideFrame.srcdoc = String(g.html || '').replace(/<head([^>]*)>/i, '<head$1><base target="_blank">');
-    document.getElementById('guide-list-view').classList.add('hidden');
-    document.getElementById('guide-viewer').classList.remove('hidden');
-    window.scrollTo(0, 0);
+    guideViewer.classList.remove('hidden');
+    document.body.classList.add('guide-open');
+    // 카드를 누른 순간에만 브라우저가 전체 화면을 허락한다
+    if (guideViewer.requestFullscreen) guideViewer.requestFullscreen().catch(() => {});
   }
   function closeGuide(){
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     guideState.openId = null; guideFrame.srcdoc = '';
-    document.getElementById('guide-viewer').classList.add('hidden');
-    document.getElementById('guide-list-view').classList.remove('hidden');
+    guideViewer.classList.add('hidden');
+    document.body.classList.remove('guide-open');
   }
   document.getElementById('gv-back').addEventListener('click', closeGuide);
-  function stepZoom(dir){
-    const i = ZOOMS.findIndex(z => Math.abs(z - guideState.zoom) < 0.001);
-    const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))];
-    guideState.zoom = next; try { localStorage.setItem('guideZoom', String(next)); } catch(e) {}
-    applyGuideZoom();
-  }
-  document.getElementById('gv-zoom-in').addEventListener('click', () => stepZoom(1));
-  document.getElementById('gv-zoom-out').addEventListener('click', () => stepZoom(-1));
   document.getElementById('gv-full').addEventListener('click', () => {
-    const v = document.getElementById('guide-viewer');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (v.requestFullscreen) v.requestFullscreen().catch(err => alert('전체 화면을 열지 못했습니다: ' + err.message));
+    else if (guideViewer.requestFullscreen) guideViewer.requestFullscreen().catch(err => alert('전체 화면을 열지 못했습니다: ' + err.message));
   });
   document.addEventListener('fullscreenchange', () => {
     document.getElementById('gv-full').textContent = document.fullscreenElement ? '전체 화면 닫기' : '전체 화면';
+    if (!document.fullscreenElement && guideState.openId) { try { guideFrame.contentWindow.focus(); } catch(e) {} }
+  });
+  // 가이드 안에서 '목록' 요청(Esc 두 번 등)을 보내면 닫는다
+  window.addEventListener('message', (e) => {
+    if (e.source === guideFrame.contentWindow && e.data && e.data.type === 'guide-close') closeGuide();
   });
 
   /* ---- 관리: 가이드 올리기 / 지우기 ---- */

@@ -53,7 +53,7 @@ service cloud.firestore {
     match /tools/{toolId} {
       allow read: if isAllowed();
       allow write: if isAdmin()
-                    && toolId in ['checkup', 'dental', 'soap', 'inpatient', 'client']
+                    && toolId in ['checkup', 'dental', 'soap', 'inpatient', 'client', 'brushing']
                     && request.resource.data.html is string
                     && request.resource.data.html.size() > 0
                     && request.resource.data.html.size() < 1000000;
