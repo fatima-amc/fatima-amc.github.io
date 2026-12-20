@@ -502,7 +502,7 @@
     getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
-    getFirestore, collection, doc, query, orderBy, onSnapshot,
+    getFirestore, collection, doc, query, orderBy, limit, onSnapshot,
     addDoc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -589,8 +589,6 @@
     showScreen('app');
     document.getElementById('user-email').textContent = user.email;
     document.getElementById('admin-tab-btn').classList.toggle('hidden', !isAdmin);
-    if (!unsubscribePapers) unsubscribePapers = subscribeToPapers();
-    if (!unsubscribeStudy) unsubscribeStudy = subscribeToStudy();
     if (!unsubscribeProtocols) unsubscribeProtocols = subscribeToProtocols();
     if (isAdmin && !unsubscribeStaffList) unsubscribeStaffList = subscribeToStaffList();
     openFromHash();
@@ -624,6 +622,9 @@
       `<button class="seg-btn ${cls || ''} ${id === tab ? 'active' : ''}" data-tab="${id}" role="tab" aria-selected="${id === tab}">${label}</button>`).join('');
     PANELS.forEach(p => document.getElementById('panel-' + p).classList.toggle('hidden', p !== tab));
     if (TOOL_TABS[tab]) loadTool(tab);
+    // 논문은 해당 탭을 열 때만 불러온다 (무료 요금제 하루 읽기 한도 보호)
+    if (tab === 'papers' && !unsubscribePapers) unsubscribePapers = subscribeToPapers();
+    if (tab === 'study' && !unsubscribeStudy) unsubscribeStudy = subscribeToStudy();
     if (tab === 'guides') loadGuides();
     if (!opts.keepHash) { try { history.replaceState(null, '', '#' + sec + '/' + tab); } catch(e){} }
     if (!opts.keepScroll) window.scrollTo(0, 0);
@@ -643,6 +644,10 @@
     const tab = (location.hash || '').replace(/^#/, '').split('/')[1];
     openTab(tab && PANELS.includes(tab) ? tab : 'papers', { keepScroll: true });
   }
+
+  // 무료 요금제(Spark) 하루 사용량을 넘으면 Firestore가 resource-exhausted 오류를 낸다. 한국 시간 오후 5시(미국 태평양 자정)에 초기화.
+  const QUOTA_MSG = '오늘 Firebase 무료 사용량을 모두 써서 서버 자료를 읽을 수 없습니다. 오후 5시(한국 시간)에 자동으로 풀립니다.';
+  function isQuotaError(err){ return !!err && (err.code === 'resource-exhausted' || /quota|resource.exhausted/i.test(String(err.message || ''))); }
 
   function escapeHtml(str){
     return String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
@@ -684,7 +689,8 @@
   function subscribeToStudy(){ return subscribePaperSection(paperSections.study); }
 
   function subscribePaperSection(section){
-    const papersQuery = query(collection(db, section.collectionName), orderBy('fetched_at', 'desc'));
+    // 최근 것만 읽는다. 문서 하나를 읽을 때마다 하루 무료 읽기 한도(5만 건)가 줄어든다.
+    const papersQuery = query(collection(db, section.collectionName), orderBy('fetched_at', 'desc'), limit(section.max || 100));
     return onSnapshot(papersQuery, (snapshot) => {
       section.state.papers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       section.state.papers.sort((a, b) => parsePubDateKey(b.pubdate) - parsePubDateKey(a.pubdate));
@@ -692,7 +698,7 @@
       renderPapers(section);
     }, (err) => {
       document.getElementById(section.listElId).innerHTML =
-        '<div class="error">불러오기 실패: ' + escapeHtml(err.message) + '</div>';
+        '<div class="error">' + (isQuotaError(err) ? QUOTA_MSG : '불러오기 실패: ' + escapeHtml(err.message)) + '</div>';
     });
   }
 
@@ -1035,7 +1041,7 @@
       statusEl.classList.add('hidden');
       toolLoaded[id] = true;
     } catch(err){
-      statusEl.textContent = '불러오기 실패: ' + err.message;
+      statusEl.textContent = isQuotaError(err) ? QUOTA_MSG : '불러오기 실패: ' + err.message;
     }
   }
 
