@@ -111,6 +111,35 @@ service cloud.firestore {
                        && request.resource.data.body.size() < 20000;
       allow delete: if isAllowed();
     }
+    // 건강검진 사전 문진표 (24ftma.com/checkup-form)
+    // 보호자는 로그인 없이 '제출'만. 읽기는 허용된 직원만, 삭제는 관리자만. expireAt 기준 30일 뒤 삭제.
+    match /checkup_intake/{id} {
+      allow create: if request.resource.data.keys().hasOnly(
+            ['v','species','petName','ownerName','phone4','breed','sex','age','program','visitDate','answers','consent','createdAt','expireAt'])
+        && request.resource.data.consent == true
+        && request.resource.data.species in ['dog','cat']
+        && request.resource.data.petName is string && request.resource.data.petName.size() > 0 && request.resource.data.petName.size() <= 30
+        && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 30
+        && request.resource.data.phone4 is string && request.resource.data.phone4.matches('^[0-9]{4}$')
+        && request.resource.data.answers is list && request.resource.data.answers.size() <= 60
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expireAt is timestamp
+        && request.resource.data.expireAt < request.time + duration.value(40, 'd');
+      allow read: if isAllowed();
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // 건강검진 결과지 자동 저장 (작성 중인 결과지 + 사진). 허용된 직원만.
+    match /checkup_drafts/{id} {
+      allow read, create, update, delete: if isAllowed();
+    }
+    match /checkup_draft_imgs/{id} {
+      allow read, delete: if isAllowed();
+      allow create: if isAllowed() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow update: if false;
+    }
+
     match /papers/{paperId} {
       allow read: if isAllowed();
       // 논문 추가/수정은 GitHub Actions(서비스 계정, Admin SDK)만. 삭제는 관리자(원장)만 사이트에서 가능.
