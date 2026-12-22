@@ -382,10 +382,10 @@
 
     <section id="panel-dental" class="hidden">
       <h2 class="section-title">치과 차트</h2>
-      <p class="section-desc">진료 중 보호자 설명과 치아 상태 표시용입니다. 건강검진 결과지에 넣으려면 건강검진의 구강·영상에서 '치아 차트'를 켜세요.</p>
+      <p class="section-desc">치과 방사선·구강 사진을 정리해 보호자 설명용 PPT를 만듭니다. 서버에 저장되지 않으니, 나중에 이어서 고치려면 'JSON 저장'을 누르세요.</p>
       <div id="dental-status" class="empty">불러오는 중…</div>
       <iframe id="dental-frame" class="hidden"
-        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
+        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-downloads"></iframe>
     </section>
 
     <section id="panel-soap" class="hidden">
@@ -471,7 +471,7 @@
 
       <div class="admin-block">
         <h3>내부 도구 올리기</h3>
-        <p>건강검진 결과지, 차트, 양치 교육, 동의서 HTML을 새 버전으로 바꿀 때 씁니다. 파일은 GitHub이 아니라 병원 서버에만 저장되어 로그인한 직원만 볼 수 있습니다. <b>종류를 꼭 확인하고 올리세요.</b></p>
+        <p>건강검진 결과지, 차트, 양치 교육, 동의서 HTML을 새 버전으로 바꿀 때 씁니다. 파일은 GitHub이 아니라 병원 서버에만 저장되어 로그인한 직원만 볼 수 있습니다. <b>종류를 꼭 확인하고 올리세요.</b> 바꾸기 전에 지금 올라가 있는 파일이 이 컴퓨터로 자동 백업됩니다. 되돌리려면 백업 파일을 다시 올리면 됩니다.</p>
         <form class="tool-upload-row" id="tool-upload-form">
           <select id="tool-upload-id" aria-label="도구 종류">
             <option value="">종류 고르기</option>
@@ -1063,23 +1063,35 @@
       const html = await file.text();
       // 다른 도구 자리에 잘못 올리는 것을 막기 위해, 지금 올라가 있는 파일 제목과 비교한다
       const newTitle = htmlTitle(html);
-      let oldTitle = '';
-      try { const cur = await getDoc(doc(db, 'tools', id)); if (cur.exists()) oldTitle = htmlTitle(cur.data().html); } catch(_) {}
+      // 기존 파일을 읽지 못하면 백업할 수 없으므로 여기서 멈춘다(아래 catch에서 안내)
+      const cur = await getDoc(doc(db, 'tools', id));
+      const oldHtml = cur.exists() ? String(cur.data().html || '') : '';
+      const oldTitle = htmlTitle(oldHtml);
       let q = '"' + TOOL_TABS[id] + '"을(를) ' + file.name + ' 파일로 바꿀까요?';
       if (oldTitle && newTitle && oldTitle !== newTitle) {
         q = '잠깐 확인해 주세요.\n\n지금 "' + TOOL_TABS[id] + '" 자리에는 「' + oldTitle + '」가 올라가 있습니다.\n새 파일의 제목은 「' + newTitle + '」입니다.\n\n종류를 맞게 골랐다면 확인을 누르세요.';
       }
       if (!confirm(q)) { msg.textContent = '취소했습니다.'; return; }
+      let backupName = '';
+      if (oldHtml && oldHtml !== html) {
+        const n = new Date(), p2 = v => String(v).padStart(2, '0');
+        backupName = '백업_' + TOOL_TABS[id].replace(/[^0-9A-Za-z가-힣]+/g, '_') + '_' + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + '_' + p2(n.getHours()) + p2(n.getMinutes()) + '.html';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([oldHtml], { type: 'text/html;charset=utf-8' })); a.download = backupName; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        await new Promise(r => setTimeout(r, 1200)); // 확인 창이 뜨기 전에 내려받기가 먼저 시작되도록
+        if (!confirm('기존 파일을 "' + backupName + '" 이름으로 다운로드 폴더에 백업했습니다.\n\n다운로드된 것을 확인했으면 확인을 누르세요. 새 파일로 바꿉니다.')) { msg.textContent = '취소했습니다. 기존 파일은 그대로입니다.'; return; }
+      }
       msg.textContent = '올리는 중…';
       await setDoc(doc(db, 'tools', id), {
         html, filename: file.name, size_bytes: new Blob([html]).size,
         updated_at: serverTimestamp(), updated_by: auth.currentUser?.email || '',
       });
       resetTool(id);
-      msg.textContent = TOOL_TABS[id] + '를 새 버전으로 바꿨습니다. 해당 탭을 다시 열면 적용됩니다.';
+      msg.textContent = '"' + TOOL_TABS[id] + '"을(를) 새 버전으로 바꿨습니다. 해당 탭을 다시 열면 적용됩니다.' + (backupName ? '\n백업 파일: ' + backupName : '');
       e.target.reset();
     } catch(err){
-      fail('올리기 실패: ' + err.message + (err.code === 'permission-denied' ? ' (Firestore 규칙을 새로 게시했는지 확인해 주세요)' : ''));
+      fail(isQuotaError(err) ? QUOTA_MSG : '올리기 실패: ' + err.message + (err.code === 'permission-denied' ? ' (Firestore 규칙을 새로 게시했는지 확인해 주세요)' : ''));
     } finally {
       btn.disabled = false;
     }
