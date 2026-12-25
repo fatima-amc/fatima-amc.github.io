@@ -200,7 +200,8 @@
   }
   #panel-checkup > .section-title, #panel-dental > .section-title, #panel-soap > .section-title, #panel-inpatient > .section-title, #panel-client > .section-title, #panel-brushing > .section-title,
   #panel-checkup > .section-desc, #panel-dental > .section-desc, #panel-soap > .section-desc, #panel-inpatient > .section-desc, #panel-client > .section-desc, #panel-brushing > .section-desc{ max-width:980px; margin-left:auto; margin-right:auto; }
-  #checkup-frame, #dental-frame, #soap-frame, #inpatient-frame, #client-frame, #brushing-frame{ width:100%; min-height:88vh; border:1px solid var(--hair); border-radius:var(--radius); background:#fff; display:block; }
+  #dental-ver-wrap{ max-width:980px; margin-left:auto; margin-right:auto; }
+  #checkup-frame, #dental-frame, #dental-simple-frame, #soap-frame, #inpatient-frame, #client-frame, #brushing-frame{ width:100%; min-height:88vh; border:1px solid var(--hair); border-radius:var(--radius); background:#fff; display:block; }
   @media (max-width:1040px){
     #panel-checkup:not(.hidden), #panel-dental:not(.hidden), #panel-soap:not(.hidden), #panel-inpatient:not(.hidden), #panel-client:not(.hidden), #panel-brushing:not(.hidden){ width:100%; left:0; transform:none; }
   }
@@ -382,9 +383,17 @@
 
     <section id="panel-dental" class="hidden">
       <h2 class="section-title">치과 차트</h2>
-      <p class="section-desc">치과 방사선·구강 사진을 정리해 보호자 설명용 PPT를 만듭니다. 서버에 저장되지 않으니, 나중에 이어서 고치려면 'JSON 저장'을 누르세요.</p>
+      <p class="section-desc" id="dental-desc">치과 방사선·구강 사진을 정리해 보호자 설명용 PPT를 만듭니다. 서버에 저장되지 않으니, 나중에 이어서 고치려면 'JSON 저장'을 누르세요.</p>
+      <div class="guide-filter hidden" id="dental-ver-wrap">
+        <div class="subnav" id="dental-ver" role="tablist" aria-label="치과 차트 종류">
+          <button class="seg-btn" data-v="simple" role="tab">간결</button>
+          <button class="seg-btn active" data-v="detail" role="tab">상세</button>
+        </div>
+      </div>
       <div id="dental-status" class="empty">불러오는 중…</div>
-      <iframe id="dental-frame" class="hidden"
+      <iframe id="dental-frame" class="hidden" title="치과 차트 상세"
+        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-downloads"></iframe>
+      <iframe id="dental-simple-frame" class="hidden" title="치과 차트 간결"
         sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-downloads"></iframe>
     </section>
 
@@ -476,7 +485,8 @@
           <select id="tool-upload-id" aria-label="도구 종류">
             <option value="">종류 고르기</option>
             <option value="checkup">건강검진 결과지</option>
-            <option value="dental">치과 차트</option>
+            <option value="dental_simple">치과 차트 (간결)</option>
+            <option value="dental">치과 차트 (상세)</option>
             <option value="soap">진료 차트</option>
             <option value="inpatient">입원 차트</option>
             <option value="brushing">양치 교육</option>
@@ -1015,8 +1025,47 @@
   var TOOL_TABS = { checkup: '건강검진 도구', dental: '치과 차트', soap: '진료 차트', inpatient: '입원 차트', brushing: '양치 교육', client: '동의서' };
   var toolLoaded = {};
 
+  // 치과 차트는 두 가지(간결·상세)를 tools/dental 문서 하나에 같이 저장한다. html = 상세, html_simple = 간결
+  // (문서를 새로 만들면 Firestore 규칙을 바꿔야 해서, 같은 문서의 다른 칸을 쓴다)
+  const UPLOAD_SLOTS = {
+    dental:        { docId: 'dental', field: 'html',        label: '치과 차트 (상세)', other: 'html_simple' },
+    dental_simple: { docId: 'dental', field: 'html_simple', label: '치과 차트 (간결)', other: 'html' }
+  };
+  const DENTAL_DESC = {
+    detail: document.getElementById('dental-desc').textContent,
+    simple: '치아를 눌러 상태를 표시하고 A4 한 장으로 인쇄합니다. 표시한 치아는 같은 창의 건강검진 결과지에도 나옵니다. 서버에 저장되지 않으며 새로고침하면 지워집니다.'
+  };
+  let dentalSimpleHtml = '', dentalVer = 'detail';
+  try { if (localStorage.getItem('fatima-dental-ver') === 'simple') dentalVer = 'simple'; } catch(e){}
+
+  // 화면만 바꾼다. 두 차트 모두 그대로 살아 있어 오가도 입력한 내용이 남는다.
+  function showDental(v){
+    if (!dentalSimpleHtml) v = 'detail';
+    const simple = v === 'simple', sf = document.getElementById('dental-simple-frame');
+    if (simple && !sf.dataset.on) { sf.srcdoc = dentalSimpleHtml; sf.dataset.on = '1'; }
+    document.getElementById('dental-frame').classList.toggle('hidden', simple);
+    sf.classList.toggle('hidden', !simple);
+    document.getElementById('dental-ver-wrap').classList.toggle('hidden', !dentalSimpleHtml);
+    document.getElementById('dental-desc').textContent = DENTAL_DESC[simple ? 'simple' : 'detail'];
+    document.querySelectorAll('#dental-ver .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.v === v); b.setAttribute('aria-selected', b.dataset.v === v);
+    });
+  }
+  document.getElementById('dental-ver').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    dentalVer = b.dataset.v;
+    try { localStorage.setItem('fatima-dental-ver', dentalVer); } catch(err){}
+    showDental(dentalVer);
+  });
+
   function resetTool(id){
     toolLoaded[id] = false;
+    if (id === 'dental') {
+      const sf = document.getElementById('dental-simple-frame');
+      sf.srcdoc = ''; delete sf.dataset.on; sf.classList.add('hidden');
+      dentalSimpleHtml = '';
+      document.getElementById('dental-ver-wrap').classList.add('hidden');
+    }
     const frame = document.getElementById(id + '-frame');
     const statusEl = document.getElementById(id + '-status');
     if (!frame || !statusEl) return;
@@ -1040,6 +1089,7 @@
       frame.classList.remove('hidden');
       statusEl.classList.add('hidden');
       toolLoaded[id] = true;
+      if (id === 'dental') { dentalSimpleHtml = String(snap.data().html_simple || ''); showDental(dentalVer); }
     } catch(err){
       statusEl.textContent = isQuotaError(err) ? QUOTA_MSG : '불러오기 실패: ' + err.message;
     }
@@ -1049,12 +1099,14 @@
 
   document.getElementById('tool-upload-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const id = document.getElementById('tool-upload-id').value;
+    const slotId = document.getElementById('tool-upload-id').value;
+    const slot = UPLOAD_SLOTS[slotId] || { docId: slotId, field: 'html', label: TOOL_TABS[slotId] };
+    const id = slot.docId;
     const file = document.getElementById('tool-upload-file').files[0];
     const msg = document.getElementById('tool-upload-msg');
     const btn = e.target.querySelector('button');
     const fail = (t) => { msg.className = 'upload-msg error'; msg.textContent = t; };
-    if (!id) return fail('도구 종류를 먼저 골라 주세요.');
+    if (!slotId) return fail('도구 종류를 먼저 골라 주세요.');
     if (!file) return;
     if (!/\.html?$/i.test(file.name)) return fail('HTML 파일만 올릴 수 있습니다.');
     if (file.size > 900000) return fail('파일이 너무 큽니다(최대 약 900KB).');
@@ -1065,17 +1117,26 @@
       const newTitle = htmlTitle(html);
       // 기존 파일을 읽지 못하면 백업할 수 없으므로 여기서 멈춘다(아래 catch에서 안내)
       const cur = await getDoc(doc(db, 'tools', id));
-      const oldHtml = cur.exists() ? String(cur.data().html || '') : '';
+      const curData = cur.exists() ? cur.data() : {};
+      const oldHtml = String(curData[slot.field] || '');
+      const otherHtml = slot.other ? String(curData[slot.other] || '') : '';
+      if (slot.field !== 'html' && !otherHtml) return fail('치과 차트 (상세)를 먼저 올려 주세요.');
+      const otherLabel = '치과 차트 (' + (slot.field === 'html' ? '간결' : '상세') + ')';
+      if (otherHtml && otherHtml === html) return fail('이 파일은 이미 "' + otherLabel + '" 자리에 올라가 있습니다. 파일이나 종류를 다시 확인해 주세요. 바뀐 것은 없습니다.');
+      if (otherHtml && new Blob([html, otherHtml]).size > 1000000) return fail('간결·상세 두 파일을 합친 크기가 너무 큽니다(합쳐서 최대 약 1,000KB). 기존 파일은 그대로입니다.');
       const oldTitle = htmlTitle(oldHtml);
-      let q = '"' + TOOL_TABS[id] + '"을(를) ' + file.name + ' 파일로 바꿀까요?';
+      let q = '"' + slot.label + '"을(를) ' + file.name + ' 파일로 바꿀까요?';
       if (oldTitle && newTitle && oldTitle !== newTitle) {
-        q = '잠깐 확인해 주세요.\n\n지금 "' + TOOL_TABS[id] + '" 자리에는 「' + oldTitle + '」가 올라가 있습니다.\n새 파일의 제목은 「' + newTitle + '」입니다.\n\n종류를 맞게 골랐다면 확인을 누르세요.';
+        q = '잠깐 확인해 주세요.\n\n지금 "' + slot.label + '" 자리에는 「' + oldTitle + '」가 올라가 있습니다.\n새 파일의 제목은 「' + newTitle + '」입니다.\n\n종류를 맞게 골랐다면 확인을 누르세요.';
+      }
+      if (otherHtml && newTitle && htmlTitle(otherHtml) === newTitle) {
+        q = '잠깐 확인해 주세요.\n\n"' + otherLabel + '" 자리에도 제목이 같은 파일(「' + newTitle + '」)이 올라가 있습니다.\n\n그래도 "' + slot.label + '" 자리에 올릴까요?';
       }
       if (!confirm(q)) { msg.textContent = '취소했습니다.'; return; }
       let backupName = '';
       if (oldHtml && oldHtml !== html) {
         const n = new Date(), p2 = v => String(v).padStart(2, '0');
-        backupName = '백업_' + TOOL_TABS[id].replace(/[^0-9A-Za-z가-힣]+/g, '_') + '_' + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + '_' + p2(n.getHours()) + p2(n.getMinutes()) + '.html';
+        backupName = '백업_' + slot.label.replace(/[^0-9A-Za-z가-힣]+/g, '_') + '_' + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + '_' + p2(n.getHours()) + p2(n.getMinutes()) + '.html';
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([oldHtml], { type: 'text/html;charset=utf-8' })); a.download = backupName; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -1083,12 +1144,13 @@
         if (!confirm('기존 파일을 "' + backupName + '" 이름으로 다운로드 폴더에 백업했습니다.\n\n다운로드된 것을 확인했으면 확인을 누르세요. 새 파일로 바꿉니다.')) { msg.textContent = '취소했습니다. 기존 파일은 그대로입니다.'; return; }
       }
       msg.textContent = '올리는 중…';
-      await setDoc(doc(db, 'tools', id), {
-        html, filename: file.name, size_bytes: new Blob([html]).size,
-        updated_at: serverTimestamp(), updated_by: auth.currentUser?.email || '',
-      });
+      const stamp = { updated_at: serverTimestamp(), updated_by: auth.currentUser?.email || '' };
+      const size = new Blob([html]).size;
+      if (slot.field === 'html_simple') await setDoc(doc(db, 'tools', id), { html_simple: html, filename_simple: file.name, size_bytes_simple: size, ...stamp }, { merge: true });
+      else if (slot.other) await setDoc(doc(db, 'tools', id), { html, filename: file.name, size_bytes: size, ...stamp }, { merge: true }); // 다른 쪽(간결)을 지우지 않는다
+      else await setDoc(doc(db, 'tools', id), { html, filename: file.name, size_bytes: size, ...stamp });
       resetTool(id);
-      msg.textContent = '"' + TOOL_TABS[id] + '"을(를) 새 버전으로 바꿨습니다. 해당 탭을 다시 열면 적용됩니다.' + (backupName ? '\n백업 파일: ' + backupName : '');
+      msg.textContent = '"' + slot.label + '"을(를) 새 버전으로 바꿨습니다. 해당 탭을 다시 열면 적용됩니다.' + (backupName ? '\n백업 파일: ' + backupName : '');
       e.target.reset();
     } catch(err){
       fail(isQuotaError(err) ? QUOTA_MSG : '올리기 실패: ' + err.message + (err.code === 'permission-denied' ? ' (Firestore 규칙을 새로 게시했는지 확인해 주세요)' : ''));
